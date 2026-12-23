@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2023", "module": "NodeNext", "lib": ["ES2023"], "types": [],
+    "rootDir": "src", "outDir": "dist", "declaration": true,
+    "strict": true, "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true, "noUnusedLocals": true, "verbatimModuleSyntax": true
+  },
+  "include": ["src"]
+}

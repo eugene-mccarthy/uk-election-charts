@@ -57,9 +57,6 @@ export function contrast(a: string, b: string): number {
   const [x, y] = [lightness(a), lightness(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
-/** Black or white, whichever is easier to read on a colour. One of them always reaches 4.5 to 1. */
-export const textOn = (hex: string): string => (contrast(hex, '#ffffff') >= contrast(hex, '#000000') ? '#fff' : '#000');
-
 /** A darker shade to outline a colour that would be hard to see on white, such as SNP yellow. Stronger colours need none. */
 export function edgeOf(hex: string): string | undefined {
   if (contrast(hex, '#ffffff') >= 3) return undefined;

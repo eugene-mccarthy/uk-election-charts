@@ -12,4 +12,4 @@ const last = (label: string) => /^(all )?others?$/i.test(label);
 /** Biggest first, with "Others" always at the end. */
 export const bySize = <T extends { label: string }>(rows: T[], size: (row: T) => number): T[] => [...rows].sort((a, b) => Number(last(a.label)) - Number(last(b.label)) || size(b) - size(a));
 
-export interface Drawn { plot: string; extra?: string; numbers: string[][] }
+export interface Drawn { plot: string; headline?: string; extra?: string; numbers: string[][] }

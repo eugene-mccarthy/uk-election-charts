@@ -22,23 +22,25 @@
   .uk-chart-narrow { display: none; }
 
   /* Election results */
-  .uk-chart-result { display: grid; grid-template-columns: minmax(6.5rem, 24%) 1fr; gap: 0 0.75rem; align-items: center; }
-  .uk-chart-result + .uk-chart-result { margin-top: 0.4rem; }
-  &:has(.uk-chart-has-change) .uk-chart-result { grid-template-columns: minmax(6.5rem, 24%) 1fr 4.25rem; }
-  &:has(.uk-chart-has-votes) .uk-chart-result { grid-template-columns: minmax(6.5rem, 24%) 1fr max(3.5rem, var(--votes)); }
-  &:has(.uk-chart-has-votes.uk-chart-has-change) .uk-chart-result { grid-template-columns: minmax(6.5rem, 24%) 1fr max(3.5rem, var(--votes)) 4.25rem; }
+  .uk-chart-headline { margin: -0.5rem 0 1.1rem; font-weight: 800; font-size: 1.375rem; line-height: 1.25; }
+  .uk-chart-result { --columns: max(3.5rem, calc(var(--main) * 1.25)); display: grid; grid-template-columns: minmax(6.5rem, 24%) 1fr var(--columns); gap: 0 0.75rem; align-items: center; }
+  .uk-chart-has-change .uk-chart-result { --columns: max(3.5rem, calc(var(--main) * 1.25)) 3.75rem; }
+  .uk-chart-has-votes .uk-chart-result { --columns: max(3.25rem, var(--votes)) max(3.5rem, calc(var(--main) * 1.25)); }
+  .uk-chart-has-votes.uk-chart-has-change .uk-chart-result { --columns: max(3.25rem, var(--votes)) max(3.5rem, calc(var(--main) * 1.25)) 3.75rem; }
+  .uk-chart-result + .uk-chart-result { margin-top: 0.6rem; }
   .uk-chart-result .uk-chart-label { font-weight: 700; }
-  .uk-chart-track { display: flex; align-items: center; gap: 0.5rem; height: 1.75rem; min-width: 0; background: var(--track); border-radius: 0 3px 3px 0; white-space: nowrap; }
-  .uk-chart-track i { flex: none; display: flex; align-items: center; justify-content: flex-end; height: 100%; min-width: 3px; border-radius: 0 3px 3px 0; }
-  .uk-chart-track i b { padding-right: 0.6rem; }
-  .uk-chart-track > b:only-child { margin-left: 0.5rem; }
-  .uk-chart-votes, .uk-chart-change { text-align: right; }
+  .uk-chart-track { display: grid; gap: 2px; min-width: 0; border-left: 1px solid var(--muted); }
+  .uk-chart-track i { display: block; height: 1.125rem; min-width: 2px; border-radius: 0 3px 3px 0; }
+  .uk-chart-track .uk-chart-before { height: 0.4rem; border-radius: 0 2px 2px 0; opacity: 0.5; }
+  .uk-chart-votes, .uk-chart-share, .uk-chart-change { text-align: right; }
+  .uk-chart-share { font-weight: 800; font-size: 1rem; }
   .uk-chart-change { font-weight: 700; color: var(--muted); }
   .uk-chart-up { color: var(--uk-chart-up, #00643b); }
   .uk-chart-down { color: var(--uk-chart-down, #b3261e); }
-  .uk-chart-head { align-items: end; font-size: 0.8125rem; }
-  .uk-chart-head .uk-chart-track { height: 0; background: none; }
-  .uk-chart-head .uk-chart-votes, .uk-chart-head .uk-chart-change { font-weight: 500; color: var(--muted); }
+  .uk-chart-head { align-items: end; }
+  .uk-chart-head > span { font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
+  .uk-chart-head .uk-chart-track { display: flex; align-items: center; gap: 0.4rem; border: 0; }
+  .uk-chart-head .uk-chart-track i { width: 1.25rem; height: 0.4rem; border-radius: 0 2px 2px 0; background: #8a938e; }
 
   /* Bars */
   .uk-chart-row { display: grid; grid-template-columns: minmax(6.5rem, 22%) 1fr; gap: 0.25rem 0.75rem; align-items: center; }
@@ -61,9 +63,8 @@
   .uk-chart-step { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
   .uk-chart-zero { border-color: var(--muted); }
   .uk-chart-step b { position: absolute; right: calc(100% + 0.5rem); top: 0; transform: translateY(-50%); font-weight: 500; color: var(--muted); white-space: nowrap; }
-  .uk-chart-marker { flex: none; width: 1rem; height: 1rem; overflow: visible; }
-  .uk-chart-marker path { stroke-width: 1.5; paint-order: stroke; }
-  .uk-chart-area > .uk-chart-marker { position: absolute; margin: -0.5rem 0 0 -0.5rem; }
+  .uk-chart-dot { flex: none; display: block; width: 0.6rem; height: 0.6rem; border-radius: 50%; }
+  .uk-chart-area > .uk-chart-dot { position: absolute; margin: -0.3rem 0 0 -0.3rem; }
   .uk-chart-end { position: absolute; left: calc(100% + 1.35rem); width: calc(var(--ends) + 1.75rem); display: flex; align-items: center; gap: 0.3rem; transform: translateY(-50%); line-height: 1.2; }
   .uk-chart-ticks { display: grid; grid-template-columns: repeat(var(--rows), minmax(0, 1fr)); margin-top: 0.6rem; }
   .uk-chart-tick { grid-row: 1; width: calc(100% * var(--every)); margin-left: calc((1 - var(--every)) * 50%); padding-inline: 0.1rem; text-align: center; overflow-wrap: normal; }
@@ -91,21 +92,25 @@
   .uk-chart.uk-chart {
     .uk-chart-wide { display: none; }
     span.uk-chart-narrow { display: inline; }
-    .uk-chart-tick.uk-chart-narrow, svg.uk-chart-narrow { display: block; }
+    .uk-chart-tick.uk-chart-narrow, i.uk-chart-narrow { display: block; }
     ul.uk-chart-narrow { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
 
-    .uk-chart-result { grid-template-columns: 1fr !important; grid-template-areas: 'label' 'track'; }
-    &:has(.uk-chart-has-change) .uk-chart-result { grid-template-columns: 1fr 3.8rem !important; grid-template-areas: 'label label' 'track change'; }
-    &:has(.uk-chart-has-votes) .uk-chart-result { grid-template-columns: 1fr max(3rem, var(--votes)) !important; grid-template-areas: 'label label' 'track votes'; }
-    &:has(.uk-chart-has-votes.uk-chart-has-change) .uk-chart-result { grid-template-columns: 1fr max(3rem, var(--votes)) 3.8rem !important; grid-template-areas: 'label label label' 'track votes change'; }
-    .uk-chart-result { column-gap: 0.4rem; }
-    .uk-chart-result + .uk-chart-result { margin-top: 0.55rem; }
-    .uk-chart-result .uk-chart-label { grid-area: label; }
-    .uk-chart-track { grid-area: track; height: 1.5rem; }
-    .uk-chart-head { font-size: 0.75rem; }
-    .uk-chart-votes { grid-area: votes; }
-    .uk-chart-change { grid-area: change; }
-    .uk-chart-label small { display: inline; margin-left: 0.4rem; }
+    /* The name and its numbers share a line, and the bar has the full width under them. */
+    .uk-chart-result { grid-template-columns: 1fr var(--columns); gap: 0.2rem 0.5rem; align-items: end; }
+    .uk-chart-track { grid-row: 2; grid-column: 1 / -1; }
+    .uk-chart-head .uk-chart-track { grid-row: 1; grid-column: 1; }
+    .uk-chart-head .uk-chart-label { display: none; }
+    /* With votes as well, there is no room beside the name, so it has a line to itself. */
+    .uk-chart-has-votes .uk-chart-result { row-gap: 0; }
+    .uk-chart-has-votes .uk-chart-label, .uk-chart-has-votes .uk-chart-head .uk-chart-track { grid-row: 1; grid-column: 1 / -1; }
+    .uk-chart-has-votes :is(.uk-chart-votes, .uk-chart-share, .uk-chart-change) { grid-row: 2; }
+    .uk-chart-has-votes .uk-chart-votes { grid-column: 2; }
+    .uk-chart-has-votes .uk-chart-share { grid-column: 3; }
+    .uk-chart-has-votes .uk-chart-change { grid-column: 4; }
+    .uk-chart-has-votes .uk-chart-track { grid-row: 3; margin-top: 0.2rem; }
+    .uk-chart-has-votes .uk-chart-label small { display: inline; margin-left: 0.4rem; }
+    .uk-chart-result + .uk-chart-result { margin-top: 0.8rem; }
+    .uk-chart-headline { font-size: 1.25rem; }
 
     .uk-chart-row { grid-template-columns: 1fr; }
     .uk-chart-row .uk-chart-label { font-weight: 700; }

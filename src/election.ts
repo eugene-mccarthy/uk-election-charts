@@ -1,4 +1,4 @@
-import { painter, textOn } from './colour.js';
+import { painter } from './colour.js';
 import { bySize, escape, fill, total, type Drawn } from './html.js';
 import { tidyName } from './names.js';
 import { findParty } from './parties.js';
@@ -33,37 +33,60 @@ export function election({ settings, columns, lines }: Table, colours?: Record<s
   if (show !== 'percent' && at.votes === undefined) throw new Problem('To show votes, add a column called Votes.');
 
   const paint = painter(settings.colours, colours);
-  const typedRows = lines.map(({ label, typed }, i) => ({
-    label, candidate: at.candidate === undefined ? '' : typed[at.candidate] ?? '', votes: votes[i]!, share: now[i]!, colour: paint(label),
-    change: change[i] ?? (now[i] != null && then[i] != null ? now[i]! - then[i]! : null),
-  }));
+  const typedRows = lines.map(({ label, typed }, i) => {
+    const moved = change[i] ?? (now[i] != null && then[i] != null ? now[i]! - then[i]! : null);
+    const past = then[i] ?? (now[i] != null && moved !== null ? Math.max(0, now[i]! - moved) : null);
+    return { label, candidate: at.candidate === undefined ? '' : typed[at.candidate] ?? '', votes: votes[i]!, share: now[i]!, colour: paint(label), change: moved, past, pastVotes: votesBefore[i]! };
+  });
   const rows = sorted(settings, 'yes') ? bySize(typedRows, (row) => row.share ?? 0) : typedRows;
-  const size = (row: (typeof rows)[number]) => (show === 'votes' ? row.votes : row.share);
-  const biggest = Math.max(...rows.map((row) => size(row) ?? 0)) || 1;
+  type Result = (typeof rows)[number];
+  const size = (row: Result) => (show === 'votes' ? row.votes : row.share);
+  const past = (row: Result) => (show === 'votes' ? row.pastVotes : row.past);
+  const biggest = Math.max(...rows.flatMap((row) => [size(row) ?? 0, past(row) ?? 0])) || 1;
   const changed = rows.some((row) => row.change !== null);
-  const since = settings.since ? `since ${escape(settings.since)}` : '';
-  const changeHeading = show === 'votes' ? `Share ${since || 'change'}` : since ? since.replace('s', 'S') : 'Change';
-  const heading = changed || show === 'both' ? `<div class="uk-chart-result uk-chart-head"><span class="uk-chart-label"></span><span class="uk-chart-track"></span>${show === 'both' ? '<span class="uk-chart-votes">Votes</span>' : ''}${changed ? `<span class="uk-chart-change">${changeHeading}</span>` : ''}</div>` : '';
-  const bars = rows.map((row) => {
-    const value = size(row);
-    const width = ((value ?? 0) / biggest) * 100;
-    const inside = width >= 50;
-    const label = `<b${inside ? ` style="color:${textOn(row.colour)}"` : ''}>${show === 'votes' ? count(value) : percent(value)}</b>`;
-    const way = row.change === null || Number(row.change.toFixed(1)) === 0 ? '' : row.change > 0 ? ' uk-chart-up' : ' uk-chart-down';
-    return `<div class="uk-chart-result"><span class="uk-chart-label">${escape(row.label)}${row.candidate ? `<small>${escape(row.candidate)}</small>` : ''}</span>`
-      + `<span class="uk-chart-track">${value ? `<i style="width:${width.toFixed(1)}%;${fill(row.colour)}">${inside ? label : ''}</i>` : ''}${inside ? '' : label}</span>`
-      + `${show === 'both' ? `<span class="uk-chart-votes">${count(row.votes)}</span>` : ''}${changed ? `<span class="uk-chart-change${way}">${row.change === null ? '' : signed(row.change)}</span>` : ''}</div>`;
-  }).join('');
+  const compared = rows.some((row) => past(row));
+  const since = settings.since ? escape(settings.since) : '';
+  // The numbers have columns of their own, so no text is ever read against a party's colour.
+  const cells = (row?: Result) => {
+    const cell = (name: string, text: string) => `<span class="uk-chart-${name}">${text}</span>`;
+    const way = !row || row.change === null || Number(row.change.toFixed(1)) === 0 ? '' : row.change > 0 ? ' uk-chart-up' : ' uk-chart-down';
+    return `${show === 'percent' ? '' : cell(show === 'votes' ? 'share' : 'votes', row ? count(row.votes) : 'Votes')}${show === 'votes' ? '' : cell('share', row ? percent(row.share) : show === 'both' || changed ? 'Share' : '')}`
+      + `${changed ? cell(`change${way}`, row ? (row.change === null ? '' : signed(row.change)) : show === 'votes' ? 'Share change' : compared || !since ? 'Change' : `Since ${since}`) : ''}`;
+  };
+  const key = compared ? `<i></i>${since || 'Last time'}` : '';
+  const heading = changed || show === 'both' || compared ? `<div class="uk-chart-result uk-chart-head"><span class="uk-chart-label"></span><span class="uk-chart-track">${key}</span>${cells()}</div>` : '';
+  const bar = (value: number | null, colour: string, name = '') => (value ? `<i${name} style="width:${((value / biggest) * 100).toFixed(1)}%;${fill(colour)}"></i>` : '');
+  const bars = rows.map((row) => `<div class="uk-chart-result"><span class="uk-chart-label">${escape(row.label)}${row.candidate ? `<small>${escape(row.candidate)}</small>` : ''}</span>`
+    + `<span class="uk-chart-track">${bar(size(row), row.colour)}${bar(past(row), row.colour, ' class="uk-chart-before"')}</span>${cells(row)}</div>`).join('');
   const has = { votes: at.votes !== undefined, candidate: at.candidate !== undefined };
   const extra = swing(settings.swing, rows);
+  const headline = outcome(settings.result, rows);
   return {
-    plot: `<div class="uk-chart-plot${show === 'both' ? ' uk-chart-has-votes' : ''}${changed ? ' uk-chart-has-change' : ''}"${show === 'both' ? ` style="--votes:${Math.max(...rows.map((row) => count(row.votes).length))}ch"` : ''} aria-hidden="true">${heading}${bars}</div>`,
+    plot: `<div class="uk-chart-plot${show === 'both' ? ' uk-chart-has-votes' : ''}${changed ? ' uk-chart-has-change' : ''}" style="--main:${Math.max(5, ...rows.map((row) => (show === 'votes' ? count(row.votes) : percent(row.share)).length))}ch${show === 'both' ? `;--votes:${Math.max(5, ...rows.map((row) => count(row.votes).length))}ch` : ''}" aria-hidden="true">${heading}${bars}</div>`,
+    ...(headline ? { headline } : {}),
     ...(extra ? { extra } : {}),
     numbers: [
       ['Party', ...(has.candidate ? ['Candidate'] : []), ...(has.votes ? ['Votes'] : []), 'Share', ...(changed ? [`Change in share${settings.since ? ` since ${settings.since}` : ''}`] : [])],
       ...rows.map((row) => [row.label, ...(has.candidate ? [row.candidate] : []), ...(has.votes ? [count(row.votes)] : []), percent(row.share), ...(changed ? [row.change === null ? '' : signed(row.change)] : [])]),
     ],
   };
+}
+
+// "Green gain from Labour". Worked out when the numbers leave no doubt about who won, now and last time.
+function outcome(typed: string | undefined, rows: { label: string; share: number | null; past: number | null }[]): string | undefined {
+  if (typed && !/^(yes|auto)$/i.test(typed)) return /^no(ne)?$/i.test(typed) ? undefined : typed;
+  // Two rows for one party means a ward with several seats, where shares do not say who gained what.
+  if (new Set(rows.map(({ label }) => findParty(label)?.name ?? tidyName(label))).size < rows.length) return undefined;
+  const winner = (size: (row: (typeof rows)[number]) => number | null) => {
+    const [first, second] = [...rows].sort((a, b) => (size(b) ?? 0) - (size(a) ?? 0));
+    const top = first && size(first);
+    // A bigger party could be missing from the table, or be hidden inside "Others".
+    const missing = 100 - total(rows.map(size));
+    return !top || findParty(first.label)?.name === 'Others' || top <= (second ? size(second) ?? 0 : 0) || top <= missing ? undefined : first;
+  };
+  const [now, then] = [winner(({ share }) => share), winner(({ past }) => past)];
+  if (!now || !then) return undefined;
+  return now === then ? `${now.label} hold` : `${now.label} gain from ${then.label}`;
 }
 
 // The usual British measure: half the gap between how much one party rose and the other fell.

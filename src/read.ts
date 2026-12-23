@@ -6,8 +6,9 @@ export const settingsHelp: [name: string, about: string][] = [
   ['subtitle', 'A smaller line under the title'],
   ['type', 'election, bar or line'],
   ['show', 'percent, votes or both. Percentages are worked out from the numbers you type'],
+  ['result', 'For an election: worked out from the numbers, such as Green gain from Labour. Write your own, or no to leave it out'],
   ['since', 'For an election: what the change is measured from, such as May 2026'],
-  ['swing', 'For an election: two parties, such as Reform to Green'],
+  ['swing', 'For an election, if you want it: two parties, such as Reform to Green'],
   ['sort', 'yes puts the biggest first, no keeps your order'],
   ['colours', 'Parties have their own. To choose others: Residents = purple, Others = #888888'],
   ['unit', 'What the numbers are, such as % or £ or doors'],
@@ -16,7 +17,7 @@ export const settingsHelp: [name: string, about: string][] = [
 ];
 
 export type ChartType = 'election' | 'bar' | 'line';
-export interface Settings { title?: string; subtitle?: string; type?: string; show?: string; since?: string; swing?: string; sort?: string; colours?: string; unit?: string; note?: string; source?: string }
+export interface Settings { title?: string; subtitle?: string; type?: string; show?: string; result?: string; since?: string; swing?: string; sort?: string; colours?: string; unit?: string; note?: string; source?: string }
 export interface Table { settings: Settings; type: ChartType; columns: string[]; lines: { label: string; typed: string[] }[] }
 
 /** A chart written as data. `columns` names the numbers, and each row is a label followed by its values. */

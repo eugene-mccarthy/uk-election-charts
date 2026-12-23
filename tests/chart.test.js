@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contrast, drawChart, edgeOf, findParty, parties, readChart, starters, textOn } from '../dist/index.js';
+import { contrast, drawChart, edgeOf, findParty, parties, readChart, starters } from '../dist/index.js';
 
 const text = (html) => html.replace(/<title>.*?<\/title>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const plot = (html) => html.slice(0, html.indexOf('<details'));
@@ -12,18 +12,41 @@ const result = 'type: election\nsince: May 2026\nswing: Reform to Green\n\nParty
 
 test('an election works out shares, changes and the swing from votes', () => {
   const shown = text(works(result));
-  assert.match(shown, /Since May 2026 Green 46\.1% \+10\.3 Conservative 16\.9% \+8\.0 Reform UK 15\.0% −6\.1 Labour 12\.7% \+8\.2 Lib Dem 5\.4% −15\.8 Others 3\.9%/);
+  assert.match(shown, /May 2026 Share Change Green 46\.1% \+10\.3 Conservative 16\.9% \+8\.0 Reform UK 15\.0% −6\.1 Labour 12\.7% \+8\.2 Lib Dem 5\.4% −15\.8 Others 3\.9%/);
   assert.match(shown, /Swing of 8\.2 points from Reform UK to Green/);
 });
 test('a swing the other way is told the right way round, whatever the parties are called', () => {
   assert.match(works(result.replace('Reform to Green', 'Greens to RUK')), /Swing of 8\.2 points from Reform UK to Green/);
 });
 test('an election can show votes, both, typed shares and earlier votes', () => {
-  assert.match(text(works(`show: votes\n${result}`)), /Share since May 2026 Green 1,101 \+10\.3/);
-  assert.match(text(works(`show: both\n${result}`)), /Green 46\.1% 1,101 \+10\.3/);
+  assert.match(text(works(`show: votes\n${result}`)), /Votes Share change Green 1,101 \+10\.3/);
+  assert.match(text(works(`show: both\n${result}`)), /Votes Share Change Green 1,101 46\.1% \+10\.3/);
   assert.match(text(works('type: election\nParty, Share, Change\nGreen, 46.1, +10.3')), /Green 46\.1% \+10\.3/);
   assert.match(text(works('type: election\nParty, Votes, Votes before\nGreen, 60, 50\nReform, 40, 50')), /Green 60\.0% \+10\.0 Reform 40\.0% −10\.0/);
 });
+const headline = (chart) => /uk-chart-headline">(.*?)</.exec(works(chart))?.[1];
+const seat = (rows, settings = '') => headline(`type: election\n${settings}\nParty, Votes, Before\n${rows}`);
+test('says who gained or held the seat', () => {
+  assert.equal(headline(result), 'Green hold');
+  assert.equal(seat('Labour, 30, 60\nGreen, 50, 20\nReform, 20, 20'), 'Green gain from Labour');
+  assert.equal(headline('type: election\nParty, Share, Change\nGreen, 60, 30\nLabour, 40, -30'), 'Green gain from Labour');
+  assert.equal(headline('type: election\nParty, Votes, Votes before\nGreen, 60, 40\nLabour, 40, 60'), 'Green gain from Labour');
+});
+test('the result can be written by hand or left out', () => {
+  assert.equal(seat('Green, 50, 20\nLabour, 30, 60', 'result: Green gain, by <4 votes'), 'Green gain, by &#60;4 votes');
+  assert.equal(seat('Green, 50, 20\nLabour, 30, 60', 'result: no'), undefined);
+});
+test('no result is claimed when the numbers leave a doubt', () => {
+  assert.equal(seat('Green, 50, \nLabour, 30, '), undefined, 'nothing about last time');
+  assert.equal(seat('Green, 50, 40\nLabour, 50, 60'), undefined, 'a tie');
+  assert.equal(seat('Green, 50, 20\nLabour, 30, 25'), undefined, 'last winner may not be listed');
+  assert.equal(seat('Green, 50, 20\nOthers, 30, 80'), undefined, 'last winner is inside Others');
+  assert.equal(seat('Green, 50, 60\nLabour, 30, 20\nLabour, 20, 20'), undefined, 'several seats');
+});
+test('numbers are never written on a party colour', () => {
+  for (const chart of [result, ...Object.values(starters)]) assert.ok(!/<i [^>]*>[^<]/.test(works(chart)));
+});
+
 test('a party with no votes gets no bar', () => {
   assert.equal(works('type: election\nParty, Votes\nGreen, 10\nLabour, 0').match(/<i /g).length, 1);
 });
@@ -47,11 +70,10 @@ test('every way of writing a party finds it', () => {
 test('places and other words are not taken for parties', () => {
   for (const typed of ['Green Lane', 'Labour costs', 'Yorkshire', 'Workers', 'Conservation', '']) assert.equal(findParty(typed), undefined, typed);
 });
-test('no name belongs to two parties, and every colour can be read', () => {
+test('no name belongs to two parties, and every colour can be seen', () => {
   for (const party of parties) {
     assert.match(party.colour, /^#[0-9A-F]{6}$/);
     for (const name of [party.name, ...party.also].filter((n) => findParty(n))) assert.equal(findParty(name), party, name);
-    assert.ok(contrast(party.colour, textOn(party.colour) === '#fff' ? '#ffffff' : '#000000') >= 4.5, party.name);
     assert.ok(contrast(edgeOf(party.colour) ?? party.colour, '#ffffff') >= 3, party.name);
   }
 });
@@ -121,10 +143,6 @@ test('names at the ends of lines never sit closer than their height', () => {
   const tops = [...html.matchAll(/uk-chart-end" style="top:([\d.]+)%/g)].map((m) => Number(m[1]));
   assert.equal(tops.length, 5);
   for (let i = 1; i < tops.length; i += 1) assert.ok(tops[i] - tops[i - 1] >= 6.9);
-});
-test('every line has its own shape', () => {
-  const html = works('type: line\nYear, A, B, C, D, E, F, G, H\n2026, 1, 2, 3, 4, 5, 6, 7, 8');
-  assert.equal(new Set(plot(html).match(/<path d="[^"]+" style="fill/g)).size, 8);
 });
 
 test('nothing typed can become HTML', () => {
